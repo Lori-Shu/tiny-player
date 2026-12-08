@@ -9,6 +9,7 @@ use std::{
     sync::{Arc, LazyLock},
 };
 
+use anyhow::Context;
 use eframe::{
     egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew},
     wgpu::{
@@ -42,7 +43,8 @@ static CURRENT_EXE_PATH: LazyLock<PlayerResult<PathBuf>> = LazyLock::new(|| {
     let path = std::env::current_exe()?;
     Ok(path)
 });
-
+pub static DOWNLOADS_PATH: LazyLock<PlayerResult<PathBuf>> =
+    LazyLock::new(|| dirs::download_dir().context("downloads dir is not found"));
 pub type PlayerResult<T> = anyhow::Result<T>;
 
 /// main fun init log, init main ui type Appui
@@ -68,7 +70,7 @@ fn main() {
     subscriber.init();
     let span = tracing::span!(Level::INFO, "main");
     let _main_entered = span.enter();
-    info!("enter main span");
+    info!("entering main span");
 
     let mut options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
@@ -116,6 +118,6 @@ fn main() {
             }
         }),
     ) {
-        warn!("eframe start error {}", e.to_string());
+        warn!("eframe starting error {:?}", e);
     }
 }

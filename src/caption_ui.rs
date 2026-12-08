@@ -15,7 +15,7 @@ pub struct CaptionUI {
 impl CaptionUI {
     fn paint_subtitle(&mut self, ui: &mut Ui) {
         ui.with_layout(Layout::bottom_up(egui::Align::Min), |ui| {
-            if let Ok(generated_str) = self.subtitle_text_receiver.try_recv() {
+            while let Ok(generated_str) = self.subtitle_text_receiver.try_recv() {
                 self.subtitle_str = Some(generated_str);
                 self.last_text_time = ui.time();
             }

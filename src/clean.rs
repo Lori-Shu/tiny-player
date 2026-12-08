@@ -12,7 +12,7 @@ impl ProcessCleaner {
     }
     pub fn clean(&mut self) {
         if let Err(e) = self.whisper_child.kill() {
-            warn!("kill child process err:{}", e);
+            warn!("killing child process err:{}", e);
         }
     }
 }

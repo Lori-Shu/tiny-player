@@ -32,6 +32,7 @@ use egui_tiles::{TileId, Tiles, Tree};
 
 use image::DynamicImage;
 use keepawake::KeepAwake;
+use reqwest::Client;
 use time::format_description;
 use tokio::{
     runtime::Runtime,
@@ -99,13 +100,13 @@ impl AppUI {
         let wgpu_render_state = Arc::new(
             cc.wgpu_render_state
                 .as_ref()
-                .context("get render state err")?
+                .context("getting render state err")?
                 .clone(),
         );
         Self::apply_player_visual(&cc.egui_ctx);
         Self::replace_fonts(&cc.egui_ctx);
         Self::apply_player_style(&cc.egui_ctx);
-        info!("set style success");
+        info!("setting style succeeds");
         let transcoder = Arc::new(RwLock::new(Transcoder::new(
             wgpu_render_state.clone(),
             cc.egui_ctx.clone(),
@@ -122,18 +123,20 @@ impl AppUI {
         let presentation_texture = Self::alloc_texture(&dyn_img, &wgpu_render_state)?;
         let play_tasks_notify = Arc::new(Notify::new());
         let transcribe_task_notify = Arc::new(Notify::new());
+        let web_client = Client::new();
         let transcriber_args = TranscriberArgs::builder()
             .async_runtime(rt.clone())
             .subtitle_sender(subtitle_channel.0)
             .pause_flag(pause_flag.clone())
             .target_language(atomic_target_language.clone())
             .transcribe_task_notify(transcribe_task_notify.clone())
+            .web_client(web_client.clone())
             .build();
         let (transcriber, child) = Transcriber::new(transcriber_args)?;
 
         let process_cleaner = ProcessCleaner::new(child);
         let transcriber = Arc::new(RwLock::new(transcriber));
-        let bars_channel = crossfire::mpsc::bounded_async(64);
+        let bars_channel = crossfire::mpsc::bounded_async(32);
         let current_main_stream_timestamp = Arc::new(AtomicI64::new(0));
         let current_video_timestamp = Arc::new(AtomicI64::new(0));
         let audio_play_context = AudioPlayContext::builder()
@@ -192,6 +195,7 @@ impl AppUI {
             internet_list_window_flag.clone(),
             rt.clone(),
             live_mode.clone(),
+            web_client.clone(),
         );
         let playlist_flag = Arc::new(AtomicBool::new(false));
         let playlist_ui = PlaylistUI::new(state_resetter.clone(), live_mode.clone(), rt.clone());
@@ -236,6 +240,10 @@ impl AppUI {
             .playlist_flag(playlist_flag.clone())
             .state_resetter(state_resetter.clone())
             .visible_num(visible_num.clone())
+            .web_client(web_client)
+            .runtime_handle(rt.clone())
+            .tip_modal_flag(tip_modal_flag.clone())
+            .tip_modal_msg(tip_modal_msg.clone())
             .build();
         let body_ui = BodyUI::builder()
             .audio_player(audio_player.clone())
@@ -274,7 +282,6 @@ impl AppUI {
         let tip_message_modal = TipMessageModal::new(tip_modal_flag.clone(), tip_modal_msg.clone());
         Ok(Self {
             async_runtime,
-
             garbage_video_texture_receiver: garbage_video_texture_queue.1,
             video_texture_id: presentation_texture.id,
             ui_flags: UIFlags {
@@ -486,6 +493,17 @@ impl AppUI {
     }
     fn replace_fonts(ctx: &egui::Context) {
         ctx.add_font(FontInsert::new(
+            "seguiemj_font",
+            egui::FontData::from_static(EMOJI_FONT),
+            vec![InsertFontFamily {
+                // Font family
+                family: FontFamily::Proportional,
+
+                // Fallback or Primary font
+                priority: FontPriority::Highest,
+            }],
+        ));
+        ctx.add_font(FontInsert::new(
             "maple_font",
             egui::FontData::from_static(MAPLE_FONT),
             vec![
@@ -505,17 +523,6 @@ impl AppUI {
                 },
             ],
         ));
-        ctx.add_font(FontInsert::new(
-            "seguiemj_font",
-            egui::FontData::from_static(EMOJI_FONT),
-            vec![InsertFontFamily {
-                // Font family
-                family: FontFamily::Proportional,
-
-                // Fallback or Primary font
-                priority: FontPriority::Lowest,
-            }],
-        ));
     }
 }
 
@@ -525,7 +532,7 @@ impl eframe::App for AppUI {
         egui::CentralPanel::default().show(ui, |ui| {
             ui.vertical(|ui| {
                 if let Err(e) = self.manage_keepawake() {
-                    warn!("manage keepawake err!{}", e);
+                    warn!("managing keepawake err!{}", e);
                 }
 
                 self.release_garbage_texture();

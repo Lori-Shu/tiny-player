@@ -40,6 +40,7 @@ pub struct ManualProtectedResampler(pub *mut SwrContext);
 unsafe impl Send for ManualProtectedResampler {}
 unsafe impl Sync for ManualProtectedResampler {}
 const TRANSCRIBE_SAMPLE_RATE: u32 = 16000;
+const TWO_SEC_BYTES_LEN: usize = (TRANSCRIBE_SAMPLE_RATE as usize) * 2 * size_of::<i16>();
 const THREE_SEC_BYTES_LEN: usize = (TRANSCRIBE_SAMPLE_RATE as usize) * 3 * size_of::<i16>();
 
 /// Transcriber type which handles audio normalization and
@@ -55,7 +56,7 @@ impl Transcriber {
         } else {
             return Err(anyhow::Error::msg("getting CURRENT_EXE_PATH failed"));
         };
-        let exe_dir = exe_path.parent().context("get parent_dir err")?;
+        let exe_dir = exe_path.parent().context("getting parent_dir err")?;
         let models_dir_path = exe_dir.join("models");
         let model_path = models_dir_path.join("ggml-base-q8_0.bin");
         let path_str = model_path.to_str().context("to str failed")?;
@@ -77,8 +78,8 @@ impl Transcriber {
                 null_mut(),
             );
             if r < 0 {
-                warn!("swr ctx create err");
-                return Err(anyhow::Error::msg("swr ctx create err"));
+                warn!("swr ctx creation err");
+                return Err(anyhow::Error::msg("swr ctx creation err"));
             }
             let r = swr_init(swr_ctx);
             if r < 0 {
@@ -90,7 +91,7 @@ impl Transcriber {
         const SPAWNING_PROCESS_ATTEMPT_TIMES: u32 = 10;
         let mut times = 0;
         let (child_process, server_url) = loop {
-            let random_port = rand::random_range(10000..65535);
+            let random_port = rand::random_range(10000..60000);
             let random_port_str = random_port.to_string();
             let mut whisper_command = Command::new("whisper-server.exe");
             whisper_command
@@ -121,7 +122,7 @@ impl Transcriber {
         let transcribe_task_cancel_token = CancellationToken::new();
         let transcribe_task_notify_cloned = args.transcribe_task_notify.clone();
         let transcribe_task_cancel_token_cloned = transcribe_task_cancel_token.clone();
-        let (audio_frame_bytes_sender, audio_frame_bytes_receiver) = bounded_async(64);
+        let (audio_frame_bytes_sender, audio_frame_bytes_receiver) = bounded_async(32);
         let target_language = args.target_language.clone();
         let pause_flag = args.pause_flag.clone();
         let subtitle_sender = args.subtitle_sender;
@@ -132,6 +133,7 @@ impl Transcriber {
             target_language,
             pause_flag,
             subtitle_sender,
+            args.web_client,
         );
         let _transcribe_task_handle = args
             .async_runtime
@@ -160,19 +162,18 @@ impl Transcriber {
                 frame.as_ptr(),
             );
             if err_num < 0 {
-                let err_msg = format!("audio frame convert err: {}", err_num);
+                let err_msg = format!("audio frame converting err: {}", err_num);
                 warn!(err_msg);
                 return Err(anyhow::Error::msg(err_msg));
             }
         }
         self.audio_frame_bytes_sender.send(transcribe_frame).await?;
-
         Ok(())
     }
 }
 impl Drop for Transcriber {
     fn drop(&mut self) {
-        info!("start dropping Transcriber resources");
+        info!("starting to drop Transcriber resources");
         // SAFETY:
         // This unsafe block is promised to be safe because
         // the inner operations do not alloc extra memory
@@ -190,6 +191,7 @@ struct TranscribeTask {
     pause_flag: Arc<AtomicBool>,
     subtitle_sender: MAsyncTx<Array<String>>,
     buffer: Vec<u8>,
+    web_client: Client,
 }
 impl TranscribeTask {
     fn new(
@@ -199,6 +201,7 @@ impl TranscribeTask {
         target_language: Arc<AtomicTargetLanguage>,
         pause_flag: Arc<AtomicBool>,
         subtitle_sender: MAsyncTx<Array<String>>,
+        web_client: Client,
     ) -> Self {
         Self {
             server_url: server_url.into_boxed_str(),
@@ -208,10 +211,10 @@ impl TranscribeTask {
             pause_flag,
             subtitle_sender,
             buffer: vec![],
+            web_client,
         }
     }
     async fn into_future(mut self, audio_frame_bytes_receiver: AsyncRx<Array<Audio>>) {
-        let network_client = Client::new();
         let mut last_transcrib_instant = Instant::now();
         while !self.transcribe_task_cancel_token.is_cancelled() {
             let used_model = self.target_language.load();
@@ -222,6 +225,7 @@ impl TranscribeTask {
                     .recv()
                     .with_cancellation_token(&self.transcribe_task_cancel_token)
                     .await
+                    && frame.planes() > 0
                 {
                     self.buffer
                         .extend(&frame.data(0)[0..(frame.samples() * size_of::<i16>())]);
@@ -230,29 +234,20 @@ impl TranscribeTask {
                 if last_transcrib_instant.elapsed().as_millis() > 200
                     && self.buffer.len() > TRANSCRIBE_SAMPLE_RATE as usize
                 {
-                    self.transcribe(&network_client, &self.buffer, &used_model)
-                        .await;
+                    self.transcribe(&self.buffer, &used_model).await;
                     if self.buffer.len() >= THREE_SEC_BYTES_LEN {
-                        self.buffer.drain(0..THREE_SEC_BYTES_LEN);
+                        self.buffer.drain(0..TWO_SEC_BYTES_LEN);
                     }
                     last_transcrib_instant = Instant::now();
                 }
             } else {
                 self.transcribe_task_notify.notified().await;
-                info!("transcribe task waked");
+                info!("transcribe task is waked");
             }
         }
     }
-    async fn transcribe(
-        &self,
-        network_client: &Client,
-        contiguous_slice: &[u8],
-        target_language: &TargetLanguage,
-    ) {
-        match self
-            .send_request(network_client, contiguous_slice, target_language)
-            .await
-        {
+    async fn transcribe(&self, contiguous_slice: &[u8], target_language: &TargetLanguage) {
+        match self.send_request(contiguous_slice, target_language).await {
             Ok(audio_script) => {
                 for line in audio_script.lines() {
                     if let Err(e) = self.subtitle_sender.send(line.to_string()).await {
@@ -276,7 +271,6 @@ impl TranscribeTask {
         let mut cursor = Cursor::new(Vec::with_capacity(44 + pcm_data.len()));
         {
             let mut writer = WavWriter::new(&mut cursor, spec)?;
-
             for chunk in pcm_data.as_chunks::<2>().0 {
                 let sample = i16::from_le_bytes([chunk[0], chunk[1]]);
                 writer.write_sample(sample)?;
@@ -287,7 +281,6 @@ impl TranscribeTask {
     }
     async fn send_request(
         &self,
-        network_client: &Client,
         bytes: &[u8],
         target_language: &TargetLanguage,
     ) -> PlayerResult<String> {
@@ -310,18 +303,18 @@ impl TranscribeTask {
             )
             .text("language", model_str)
             .text("response_format", "json");
-        let audio_scripts = network_client
+        let response = self
+            .web_client
             .post(self.server_url.as_ref())
             .multipart(form)
             .send()
-            .await?
-            .json::<serde_json::Value>()
-            .await?["text"]
+            .await?;
+        let json_res = response.json::<serde_json::Value>().await?;
+        let scripts = json_res["text"]
             .as_str()
-            .context("parse serde_json::Value to str err!")?
-            .to_string();
+            .context("parsing serde_json::Value to str err!")?;
         // info!("{}", audio_scripts);
-        Ok(audio_scripts)
+        Ok(scripts.to_string())
     }
 }
 impl Drop for TranscribeTask {
@@ -379,4 +372,5 @@ pub struct TranscriberArgs {
     pause_flag: Arc<AtomicBool>,
     transcribe_task_notify: Arc<Notify>,
     target_language: Arc<AtomicTargetLanguage>,
+    web_client: Client,
 }

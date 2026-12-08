@@ -39,8 +39,8 @@ impl PlaylistUI {
         let controlbar_id = tiles.insert_new(egui_tiles::Tile::Pane(PlaylistUIPane::Controlbar(
             Box::new(controlbar),
         )));
-        let deses = Deslist::new(media_des_panes.clone());
-        let deslist_id = tiles.insert_new(egui_tiles::Tile::Pane(PlaylistUIPane::Deslist(
+        let deses = Descriptionlist::new(media_des_panes.clone());
+        let deslist_id = tiles.insert_new(egui_tiles::Tile::Pane(PlaylistUIPane::Descriptionlist(
             Box::new(deses),
         )));
         let root = tiles.insert_vertical_tile(vec![controlbar_id, deslist_id]);
@@ -80,7 +80,7 @@ impl Widget for &mut PlaylistUI {
 
 enum PlaylistUIPane {
     Controlbar(Box<PlaylistControlbar>),
-    Deslist(Box<Deslist>),
+    Descriptionlist(Box<Descriptionlist>),
 }
 
 struct PlaylistControlbar {
@@ -135,7 +135,7 @@ impl PlaylistControlbar {
                         ));
                     }
                 } else {
-                    warn!("read dir element err");
+                    warn!("reading dir element err");
                 }
             }
         }
@@ -170,8 +170,8 @@ impl PlaylistControlbar {
         if let Ok(dyn_img) = image::load_from_memory(DEFAULT_COVER) {
             Ok(dyn_img.to_rgba8())
         } else {
-            warn!("load DEFAULT_COVER failed");
-            Err(anyhow::Error::msg("load DEFAULT_COVER failed"))
+            warn!("loading DEFAULT_COVER failed");
+            Err(anyhow::Error::msg("loading DEFAULT_COVER failed"))
         }
     }
     async fn load_texture(ctx: &Context, name: &str, rgba_image: &RgbaImage) -> TextureHandle {
@@ -214,15 +214,15 @@ impl Widget for &mut PlaylistControlbar {
     }
 }
 
-struct Deslist {
+struct Descriptionlist {
     media_des_panes: Arc<RwLock<Vec<MediaDesPane>>>,
 }
-impl Deslist {
+impl Descriptionlist {
     fn new(media_des_panes: Arc<RwLock<Vec<MediaDesPane>>>) -> Self {
         Self { media_des_panes }
     }
 }
-impl Widget for &mut Deslist {
+impl Widget for &mut Descriptionlist {
     fn ui(self, ui: &mut Ui) -> Response {
         ScrollArea::vertical().show(ui, |ui| {
             ui.columns(2, |ui| {
@@ -297,14 +297,17 @@ impl Behavior<PlaylistUIPane> for PlaylistTreeBehavior {
             PlaylistUIPane::Controlbar(ctrlbar) => {
                 ui.add(ctrlbar.as_mut());
             }
-            PlaylistUIPane::Deslist(des_list) => {
+            PlaylistUIPane::Descriptionlist(des_list) => {
                 ui.add(des_list.as_mut());
             }
         };
         UiResponse::None
     }
 
-    fn tab_title_for_pane(&mut self, _pane: &PlaylistUIPane) -> egui::WidgetText {
-        WidgetText::Text(String::new())
+    fn tab_title_for_pane(&mut self, pane: &PlaylistUIPane) -> egui::WidgetText {
+        match pane {
+            PlaylistUIPane::Controlbar(_) => WidgetText::Text("controlbar".to_string()),
+            PlaylistUIPane::Descriptionlist(_) => WidgetText::Text("descriptionlist".to_string()),
+        }
     }
 }

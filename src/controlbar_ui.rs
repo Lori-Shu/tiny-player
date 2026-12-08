@@ -5,7 +5,7 @@ use std::sync::{
     atomic::{AtomicBool, AtomicI64},
 };
 
-use egui::{AtomExt, Button, Color32, Image, Layout, Response, RichText, Ui, Vec2, Widget};
+use egui::{AtomExt, Button, Color32, Image, Layout, Response, RichText, Stroke, Ui, Vec2, Widget};
 use time::{Time, format_description::FormatDescriptionV3};
 use tokio::{runtime::Handle, sync::Notify};
 use tracing::{info, warn};
@@ -39,7 +39,7 @@ pub struct ControlbarUI {
     time_formatter: FormatDescriptionV3<'static>,
 }
 impl ControlbarUI {
-    pub fn paint_controlbar(&mut self, ui: &mut Ui) {
+    fn paint_controlbar(&mut self, ui: &mut Ui) {
         if self
             .media_source_flag
             .load(std::sync::atomic::Ordering::Relaxed)
@@ -110,6 +110,7 @@ impl ControlbarUI {
                 slider_style.spacing.slider_width = available_width / 2.0;
                 slider_style.spacing.slider_rail_height = 4.0;
                 slider_style.visuals.widgets.inactive.bg_fill = slider_color;
+                slider_style.visuals.widgets.inactive.fg_stroke = Stroke::NONE;
             }
             let slider_response = ui.add(progress_slider);
             let _ = ui.add(
@@ -243,7 +244,7 @@ impl ControlbarUI {
                                 // this is merely for the slider thumb to become transparent
                                 // ui.set_opacity(visible_num);
                                 let volume_slider =
-                                    egui::Slider::new(&mut self.audio_volume, 0.0..=2.0)
+                                    egui::Slider::new(&mut self.audio_volume, 0.0..=1.5)
                                         .vertical()
                                         .show_value(false)
                                         .handle_shape(egui::style::HandleShape::Circle);
@@ -252,6 +253,7 @@ impl ControlbarUI {
                                     slider_style.spacing.slider_width = 150.0;
                                     slider_style.spacing.slider_rail_height = 4.0;
                                     slider_style.visuals.widgets.inactive.bg_fill = slider_color;
+                                    slider_style.visuals.widgets.inactive.fg_stroke = Stroke::NONE;
                                 }
                                 let mut slider_response = ui.add(volume_slider);
                                 slider_response = slider_response
@@ -290,7 +292,7 @@ impl ControlbarUI {
         });
         Ok(())
     }
-    pub fn set_time_text(&mut self, s: String) {
+    fn set_time_text(&mut self, s: String) {
         self.time_text = s;
     }
     fn update_time(&mut self) {
@@ -331,7 +333,7 @@ impl ControlbarUI {
                 self.play_time = cur_time;
             }
         } else {
-            warn!("update time err!");
+            warn!("updating play_time err!");
         }
     }
     fn update_time_text(&mut self) {

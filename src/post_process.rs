@@ -360,28 +360,28 @@ impl Transcoder {
             0.0,
             0.0,
             0.0,
-            0.0,
+            1.0,
         ]);
 
         let o = Vec4::new(-16.0 / 255.0, -128.0 / 255.0, -128.0 / 255.0, 0.0);
         ColorSpaceUniform::new(m, o)
     }
     fn get_bt601_params() -> ColorSpaceUniform {
-        let kr = 0.299f32;
-        let kb = 0.114f32;
-        Self::get_params_standard(kr, kb)
+        const KR: f32 = 0.299f32;
+        const KB: f32 = 0.114f32;
+        Self::get_params_standard(KR, KB)
     }
     fn get_bt709_params() -> ColorSpaceUniform {
-        let kr = 0.2126f32;
-        let kb = 0.0722f32;
-        Self::get_params_standard(kr, kb)
+        const KR: f32 = 0.2126f32;
+        const KB: f32 = 0.0722f32;
+        Self::get_params_standard(KR, KB)
     }
     fn get_bt2020_params() -> ColorSpaceUniform {
-        let kr = 0.2627f32;
-        let kb = 0.0593f32;
-        Self::get_params_standard(kr, kb)
+        const KR: f32 = 0.2627f32;
+        const KB: f32 = 0.0593f32;
+        Self::get_params_standard(KR, KB)
     }
-    pub fn set_params_for_space(
+    pub fn set_params(
         &mut self,
         color_space: Space,
         pixel_format: Pixel,
@@ -689,7 +689,7 @@ impl Transcoder {
         }
         self.texture_y = Some(texture_y);
         self.playback_texture_view = None;
-        info!("reset playback_texture_view success");
+        info!("resetting playback_texture_view succeeds");
     }
     pub async fn render_video(&mut self, frame: Video) -> PlayerResult<()> {
         if let Some(playback_texture_view) = &self.playback_texture_view {

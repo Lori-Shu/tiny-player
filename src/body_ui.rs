@@ -141,8 +141,6 @@ impl BodyUI {
 }
 impl Widget for &mut BodyUI {
     fn ui(self, ui: &mut Ui) -> Response {
-        // let test_btn=Button::new("test").fill(Color32::from_white_alpha(10)).min_size(Vec2::new(ui.available_width(), ui.available_height()));
-        // let _=ui.add(test_btn);
         if let Err(e) = self.paint_playpause_btn(ui) {
             warn!("{}", e);
         }
