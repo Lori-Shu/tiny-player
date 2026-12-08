@@ -4,7 +4,7 @@ use egui::{ImageSource, include_image};
 
 pub static MAJOR_VERSION: i32 = 0;
 pub static MIDDLE_VERSION: i32 = 1;
-pub static MINOR_VERSION: i32 = 9;
+pub static MINOR_VERSION: i32 = 10;
 
 pub static VIDEO_FILE_IMG: ImageSource = include_image!("../resources/file-play.svg");
 pub static VOLUME_IMG: ImageSource = include_image!("../resources/volume-1.svg");
