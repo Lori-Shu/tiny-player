@@ -56,9 +56,10 @@ If you are using a laptop and experience low frame rates:
 
 ## Future Plan
 
-1. Supporting Linux
-2. Better UI
-3. Better performance(some of rust's rigorous language features can be passed to deliver higher performance in multithread code)
+1. Supporting more platform.
+2. Adopting modern UI design.
+3. Better performance (some of rust's rigorous language features can be passed to deliver higher performance in multithread code).
+4. Crawling out dll hell. FFmpeg distributes dlls due to requirements of LGPL license. whisper.cpp running local models introduces numerous ggml and cuda dlls.
 
 ---
 

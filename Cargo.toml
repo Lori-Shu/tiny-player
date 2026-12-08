@@ -1,24 +1,24 @@
 [package]
 name = "tiny-player"
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 description = "a tiny media player"
 authors = ["Lori-Shu"]
 
 [dependencies]
-media_engine = {path = "../media_engine"}
+media_engine = "0.1.6"
 ffmpeg-the-third = "6.0.0"
 crossfire = "3.1.23"
 cpal = "0.18.2"
 bytemuck = "1.25.2"
 image = { version = "0.25.10",default-features = false,features = ["default-formats"] }
 #egui dep list
-eframe = { version = "0.37.0", features = ["wgpu"] }
-egui = "0.37.0"
-egui_extras = { version = "0.37.0", features = ["image","svg"] }
-egui_tiles = "0.18.0"
-egui_plot = "0.38.0"
-egui-file-dialog = "0.16.0"
+eframe = "0.38.0"
+egui = "0.38.0"
+egui_extras = { version = "0.38.0", features = ["image","svg"] }
+egui_tiles = "0.19.0"
+egui_plot = "0.39.0"
+egui-file-dialog = "0.17.0"
 ####
 glam = "0.33.7"
 tracing = "0.1.44"
@@ -26,17 +26,19 @@ tracing-subscriber = {version = "0.3.23",features = ["local-time"]}
 time = { version = "0.3.55", features = ["formatting","local-offset"] }
 keepawake = "0.6.1"
 tokio = { version = "1.54.1", features = ["full"] }
-reqwest = {version="0.13.5",default-features = false,features=["form","stream","multipart","json","charset","rustls","http2"]}
+reqwest = {version="0.13.5",default-features = false,features=["form","stream","multipart","json","charset","rustls","http2","system-proxy"]}
 # reqwest-websocket = "0.5.1"
+futures-util = "0.3.34"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 typed-builder = "0.23.2"
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 quick-m3u8 = "0.8.0"
 tokio-util = "0.7.20"
 hound = "3.5.1"
 rustfft = "6.4.1"
 rand = "0.10.3"
+dirs = "7.0.0"
 [dev-dependencies]
 num-complex = "0.4.6"
 num-primes = "0.3.0"

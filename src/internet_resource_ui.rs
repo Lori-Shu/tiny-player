@@ -39,6 +39,7 @@ impl InternetResourceUI {
         internet_list_window_flag: Arc<AtomicBool>,
         handle: Handle,
         live_mode: Arc<AtomicBool>,
+        web_client: Client,
     ) -> Self {
         let mut tiles = egui_tiles::Tiles::default();
         let resources = Arc::new(RwLock::new(vec![]));
@@ -48,6 +49,7 @@ impl InternetResourceUI {
             internet_list_window_flag,
             resources.clone(),
             state_resetter.clone(),
+            web_client,
         );
         let scrollable_area = ScrollableArea::new(resources.clone());
         let selectable_id = tiles.insert_new(egui_tiles::Tile::Pane(
@@ -85,7 +87,7 @@ enum InternetResourceUIPane {
 
 struct InternetResourceUIPaneBehavior {}
 impl InternetResourceUIPaneBehavior {
-    pub fn new() -> Self {
+    fn new() -> Self {
         Self {}
     }
 }
@@ -108,8 +110,15 @@ impl Behavior<InternetResourceUIPane> for InternetResourceUIPaneBehavior {
         UiResponse::None
     }
 
-    fn tab_title_for_pane(&mut self, _pane: &InternetResourceUIPane) -> egui::WidgetText {
-        egui::WidgetText::Text(String::new())
+    fn tab_title_for_pane(&mut self, pane: &InternetResourceUIPane) -> egui::WidgetText {
+        match pane {
+            InternetResourceUIPane::Scrollable(_) => {
+                egui::WidgetText::Text("scrollable".to_string())
+            }
+            InternetResourceUIPane::Selectable(_) => {
+                egui::WidgetText::Text("selectable".to_string())
+            }
+        }
     }
 }
 
@@ -130,10 +139,10 @@ impl SelectableArea {
         internet_list_window_flag: Arc<AtomicBool>,
         resources: Arc<RwLock<Vec<SingleResourcePane>>>,
         state_resetter: Arc<StateResetter>,
+        web_client: Client,
     ) -> Self {
         let language_category = LanguageCategory::None;
         let clicked = false;
-        let web_client = Client::new();
         Self {
             language_category,
             clicked,

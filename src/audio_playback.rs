@@ -83,7 +83,7 @@ impl AudioPlayer {
         let default_host = default_host();
         let device = default_host
             .default_output_device()
-            .context("open output stream err")?;
+            .context("openning output stream err")?;
 
         let config = StreamConfig {
             channels: AUDIO_CHANNELS as u16,
@@ -124,7 +124,7 @@ struct AudioCallback {
     volume: Arc<AtomicF32>,
 }
 impl AudioCallback {
-    pub fn new(volume: Arc<AtomicF32>) -> Self {
+    fn new(volume: Arc<AtomicF32>) -> Self {
         let unfinished_frame = Audio::empty();
         Self {
             unfinished_frame,
@@ -166,7 +166,8 @@ impl AudioCallback {
                         [0..AUDIO_CHANNELS as usize * frame_samples * size_of::<f32>()],
                 );
                 for item in audio_frame.iter_mut() {
-                    (*item) *= volume;
+                    (*item) *= volume.powi(3);
+                    (*item) = item.clamp(-1.0, 1.0);
                 }
                 if target_len - filled_size >= audio_frame.len() {
                     target_buf[filled_size..(filled_size + audio_frame.len())]

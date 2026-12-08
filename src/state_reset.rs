@@ -49,7 +49,7 @@ impl StateResetter {
     /// media. It resets the states
     /// of the decoder and the presentation manager.
     pub fn reset_media_input(self: &Arc<Self>, path: &Path) {
-        info!("starting resetting input");
+        info!("starting to reset input");
         let this = self.clone();
         let path = path.to_path_buf();
         self.runtime_handle.spawn(async move {
@@ -91,14 +91,14 @@ impl StateResetter {
                     let mut transcoder = this.transcoder.write().await;
                     if let Some(media_source_info) = &*media_source_info {
                         if let Some(args) = &media_source_info.transcoder_args {
-                            transcoder.set_params_for_space(
+                            transcoder.set_params(
                                 args.colorspace,
                                 args.pixel_format,
                                 args.transfer_characteristic,
                                 [args.width, args.height],
                             );
                         }
-                        this.rgba_cover_or_background(
+                        this.get_rgba_cover_or_background(
                             &media_source_info.resolution_rect,
                             &media_source_info.cover_pic_data,
                         )
@@ -122,7 +122,7 @@ impl StateResetter {
                         return;
                     }
                 }
-                info!("reset video texture success");
+                info!("resetting video texture success");
                 present_data_manager
                     .spawn_present_tasks(frame_receivers)
                     .await;
@@ -137,7 +137,7 @@ impl StateResetter {
         });
     }
 
-    async fn rgba_cover_or_background(
+    async fn get_rgba_cover_or_background(
         &self,
         video_rect: &[u32],
         cover_pic_data: &Option<Box<[u8]>>,
@@ -230,7 +230,6 @@ impl StateResetter {
             self.garbage_texture_sender.send(*texture_id).await?;
             *texture_id = new_texture_id;
         }
-
         {
             let mut video_texture = self.video_texture.write().await;
             *video_texture = new_video_texture;

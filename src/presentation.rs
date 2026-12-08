@@ -47,7 +47,6 @@ pub struct MediaDataManager {
 impl MediaDataManager {
     pub fn new(
         runtime_handle: Handle,
-
         audio_play_context: AudioPlayContext,
         video_play_context: VideoPlayContext,
     ) -> Self {
@@ -78,36 +77,34 @@ impl MediaDataManager {
     }
     pub async fn spawn_present_tasks(&mut self, frame_receivers: FrameReceivers) {
         self.cancellation_token = CancellationToken::new();
-        {
-            let media_source_info = self
-                .audio_play_context
-                .media_engine
-                .media_source_info()
-                .await;
-            if let Some(media_source_info) = &*media_source_info {
-                if media_source_info.stream_existence_flags.audio {
-                    let cancellation_token = self.cancellation_token.clone();
-                    let audio_play_context = self.audio_play_context.clone();
-                    self.audio_thread_handle = Some(
-                        self.runtime_handle.spawn(
-                            audio_play_context
-                                .into_future(cancellation_token, frame_receivers.audio_frame_recv),
-                        ),
-                    );
-                }
-                if media_source_info.stream_existence_flags.video {
-                    let cancellation_token = self.cancellation_token.clone();
-                    let video_play_context = self.video_play_context.clone();
-                    self.video_thread_handle = Some(
-                        self.runtime_handle.spawn(
-                            video_play_context
-                                .into_future(cancellation_token, frame_receivers.video_frame_recv),
-                        ),
-                    );
-                }
+        let media_source_info = self
+            .audio_play_context
+            .media_engine
+            .media_source_info()
+            .await;
+        if let Some(media_source_info) = &*media_source_info {
+            if media_source_info.stream_existence_flags.audio {
+                let cancellation_token = self.cancellation_token.clone();
+                let audio_play_context = self.audio_play_context.clone();
+                self.audio_thread_handle = Some(
+                    self.runtime_handle.spawn(
+                        audio_play_context
+                            .into_future(cancellation_token, frame_receivers.audio_frame_recv),
+                    ),
+                );
             }
-            self.is_running = true;
+            if media_source_info.stream_existence_flags.video {
+                let cancellation_token = self.cancellation_token.clone();
+                let video_play_context = self.video_play_context.clone();
+                self.video_thread_handle = Some(
+                    self.runtime_handle.spawn(
+                        video_play_context
+                            .into_future(cancellation_token, frame_receivers.video_frame_recv),
+                    ),
+                );
+            }
         }
+        self.is_running = true;
     }
     async fn join_tasks(
         &self,
@@ -245,88 +242,88 @@ impl VideoPlayContext {
         let mut change_instant = Instant::now();
         while !cancellation_token.is_cancelled() {
             if !self.pause_flag.load(std::sync::atomic::Ordering::Relaxed) {
-                if let Some((audio_existence_flag, audio_time_base, video_time_base)) = {
+                let (audio_existence_flag, audio_time_base, video_time_base) = {
                     let media_source_info = self.media_engine.media_source_info().await;
-                    media_source_info.as_ref().map(|info| {
+                    if let Some(info) = &*media_source_info {
                         (
                             info.stream_existence_flags.audio,
                             info.audio_time_base,
                             info.video_time_base,
                         )
-                    })
-                } {
-                    if !self.live_mode.load(std::sync::atomic::Ordering::Relaxed)
-                        && self
-                            .demux_eof_flag
-                            .load(std::sync::atomic::Ordering::Relaxed)
-                        && video_frame_receiver.is_empty()
-                    {
-                        self.pause_flag
-                            .store(true, std::sync::atomic::Ordering::Relaxed);
+                    } else {
+                        continue;
                     }
-                    if self
-                        .should_video_chase_audio(
-                            &audio_existence_flag,
-                            &audio_time_base,
-                            &video_time_base,
-                            &change_instant,
-                        )
-                        .await
-                    {
-                        let ins_now = Instant::now();
-                        let frame_result = if !audio_existence_flag {
-                            if ins_now.checked_duration_since(change_instant).is_some() {
-                                if let Some(Ok(frame)) = video_frame_receiver
-                                    .recv()
-                                    .with_cancellation_token(&cancellation_token)
-                                    .await
-                                {
-                                    self.sync_single_video_stream(
-                                        &mut change_instant,
-                                        &video_time_base,
-                                        &frame,
-                                        &ins_now,
-                                    )
-                                    .await;
-                                    Ok(frame)
-                                } else {
-                                    Err(anyhow::Error::msg("try video frame failed"))
-                                }
-                            } else {
-                                Err(anyhow::Error::msg("video wait for its present time"))
-                            }
-                        } else {
+                };
+                if !self.live_mode.load(std::sync::atomic::Ordering::Relaxed)
+                    && self
+                        .demux_eof_flag
+                        .load(std::sync::atomic::Ordering::Relaxed)
+                    && video_frame_receiver.is_empty()
+                {
+                    self.pause_flag
+                        .store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                if self
+                    .should_video_chase_audio(
+                        &audio_existence_flag,
+                        &audio_time_base,
+                        &video_time_base,
+                        &change_instant,
+                    )
+                    .await
+                {
+                    let ins_now = Instant::now();
+                    let frame_result = if !audio_existence_flag {
+                        if ins_now.checked_duration_since(change_instant).is_some() {
                             if let Some(Ok(frame)) = video_frame_receiver
                                 .recv()
                                 .with_cancellation_token(&cancellation_token)
                                 .await
                             {
-                                if let Some(pts) = frame.pts() {
-                                    self.current_video_timestamp
-                                        .store(pts, std::sync::atomic::Ordering::Relaxed);
-                                }
-                                change_instant = ins_now;
+                                self.sync_single_video_stream(
+                                    &mut change_instant,
+                                    &video_time_base,
+                                    &frame,
+                                    &ins_now,
+                                )
+                                .await;
                                 Ok(frame)
                             } else {
                                 Err(anyhow::Error::msg("try video frame failed"))
                             }
-                        };
-                        match frame_result {
-                            Ok(frame) => {
-                                let mut transcoder = self.transcoder.write().await;
-
-                                if let Err(e) = transcoder.render_video(frame).await {
-                                    warn!("{}", e);
-                                }
-                                transcoder.repaint_ui().await;
-                            }
-                            Err(e) => {
-                                warn!("{}", e);
-                            }
+                        } else {
+                            Err(anyhow::Error::msg("video wait for its present time"))
                         }
                     } else {
-                        sleep(Duration::from_millis(8)).await;
+                        if let Some(Ok(frame)) = video_frame_receiver
+                            .recv()
+                            .with_cancellation_token(&cancellation_token)
+                            .await
+                        {
+                            if let Some(pts) = frame.pts() {
+                                self.current_video_timestamp
+                                    .store(pts, std::sync::atomic::Ordering::Relaxed);
+                            }
+                            change_instant = ins_now;
+                            Ok(frame)
+                        } else {
+                            Err(anyhow::Error::msg("try video frame failed"))
+                        }
+                    };
+                    match frame_result {
+                        Ok(frame) => {
+                            let mut transcoder = self.transcoder.write().await;
+                            if let Err(e) = transcoder.render_video(frame).await {
+                                warn!("{}", e);
+                            }
+                            transcoder.repaint_ui().await;
+                        }
+                        Err(e) => {
+                            warn!("{}", e);
+                        }
                     }
+                } else {
+                    sleep(Duration::from_millis(8)).await;
                 }
             } else {
                 self.play_tasks_notify.notified().await;
@@ -344,7 +341,6 @@ impl VideoPlayContext {
             let cur_pts = self
                 .current_video_timestamp
                 .load(std::sync::atomic::Ordering::Relaxed);
-
             if f_pts > 0
                 && ((f_pts - cur_pts) * 1000 * video_time_base.numerator() as i64
                     / video_time_base.denominator() as i64)
@@ -379,7 +375,6 @@ impl VideoPlayContext {
         let video_timestamp = self
             .current_video_timestamp
             .load(std::sync::atomic::Ordering::Relaxed);
-
         let timestamp = self
             .current_main_stream_timestamp
             .load(std::sync::atomic::Ordering::Relaxed);
@@ -389,7 +384,7 @@ impl VideoPlayContext {
             / audio_time_base.denominator() as i64;
 
         // auto heal. synchronizing logic
-        if change_instant.elapsed().as_millis() > 100 {
+        if change_instant.elapsed().as_millis() > 64 {
             return true;
         }
         a_time > v_time
@@ -406,7 +401,6 @@ struct FrequencyAnalyzer {
 impl FrequencyAnalyzer {
     fn new() -> PlayerResult<Self> {
         let mut fft_planner = FftPlanner::<f32>::new();
-
         let fft = fft_planner.plan_fft(FFT_SIZE, rustfft::FftDirection::Forward);
         let mel_filterbank = Self::construct_mel_filterbank()?;
         let hann_window = Self::construct_hann_window();
@@ -418,49 +412,53 @@ impl FrequencyAnalyzer {
         })
     }
     async fn process_frame(&mut self, frame: &Audio) -> PlayerResult<Vec<Vec<f32>>> {
-        let frame_bytes = &frame.data(0)
-            [0..(size_of::<f32>() * frame.samples() * frame.ch_layout().channels() as usize)];
-        self.buffer
-            .extend(bytemuck::cast_slice::<_, f32>(frame_bytes));
-        let mut fft_res = vec![];
-        let mut complex_buffer = [Complex { re: 0.0, im: 0.0 }; FFT_SIZE];
-        while self.buffer.len() >= FFT_SIZE {
-            for c in &mut complex_buffer {
-                *c = Complex {
-                    re: self.buffer.pop_front().context("pop floating-point err")?,
-                    im: 0.0,
-                };
-            }
-            for (idx, sample) in complex_buffer.iter_mut().enumerate() {
-                sample.re *= self.hann_window[idx];
-            }
-            self.fft.process(&mut complex_buffer);
-            let real_powers = complex_buffer
-                .iter()
-                .take(FFT_SIZE / 2 + 1)
-                .map(|i| i.norm_sqr())
-                .collect::<Vec<f32>>();
-            fft_res.push(real_powers);
-        }
-        let mut res = vec![];
-        for fft_coe in &fft_res {
-            let mut bar_nums = vec![];
-            for filterbank in &self.mel_filterbank {
-                let reduce_res = filterbank
+        if frame.planes() > 0 {
+            let frame_bytes = &frame.data(0)
+                [0..(size_of::<f32>() * frame.samples() * frame.ch_layout().channels() as usize)];
+            self.buffer
+                .extend(bytemuck::cast_slice::<_, f32>(frame_bytes));
+            let mut fft_res = vec![];
+            let mut complex_buffer = [Complex { re: 0.0, im: 0.0 }; FFT_SIZE];
+            while self.buffer.len() >= FFT_SIZE {
+                for c in &mut complex_buffer {
+                    *c = Complex {
+                        re: self.buffer.pop_front().context("pop floating-point err")?,
+                        im: 0.0,
+                    };
+                }
+                for (idx, sample) in complex_buffer.iter_mut().enumerate() {
+                    sample.re *= self.hann_window[idx];
+                }
+                self.fft.process(&mut complex_buffer);
+                let real_powers = complex_buffer
                     .iter()
-                    .enumerate()
-                    .map(|(idx, mel)| *mel * fft_coe[idx])
-                    .reduce(|i, j| i + j)
-                    .context("reduce mel result err")?;
-                bar_nums.push(reduce_res);
+                    .take(FFT_SIZE / 2 + 1)
+                    .map(|i| i.norm_sqr())
+                    .collect::<Vec<f32>>();
+                fft_res.push(real_powers);
             }
-            bar_nums
-                .iter_mut()
-                .for_each(|i| *i = 10.0 * (*i + 1e-8).log10());
-            // info!("barnums:{:?}",bar_nums);
-            res.push(bar_nums);
+            let mut res = vec![];
+            for fft_coe in &fft_res {
+                let mut bar_nums = vec![];
+                for filterbank in &self.mel_filterbank {
+                    let reduce_res = filterbank
+                        .iter()
+                        .enumerate()
+                        .map(|(idx, mel)| *mel * fft_coe[idx])
+                        .reduce(|i, j| i + j)
+                        .context("reduce mel result err")?;
+                    bar_nums.push(reduce_res);
+                }
+                bar_nums
+                    .iter_mut()
+                    .for_each(|i| *i = 10.0 * (*i + 1e-8).log10());
+                // info!("barnums:{:?}",bar_nums);
+                res.push(bar_nums);
+            }
+            Ok(res)
+        } else {
+            Err(anyhow::Error::msg("the frame has 0 plane to process!"))
         }
-        Ok(res)
     }
     fn construct_hann_window() -> [f32; FFT_SIZE] {
         let mut window = [0.0; FFT_SIZE];
@@ -482,9 +480,9 @@ impl FrequencyAnalyzer {
             *item = tmp;
             tmp += step;
         }
-        mel_points
-            .iter_mut()
-            .for_each(|point| *point = 700.0 * (10.0_f32.powf(*point / 2595.0) - 1.0));
+        for point in &mut mel_points {
+            *point = 700.0 * (10.0_f32.powf(*point / 2595.0) - 1.0);
+        }
         let bins = mel_points
             .iter()
             .map(|f| ((FFT_SIZE as f32) * (*f) / PLAY_SAMPLE_RATE as f32) as usize)
@@ -494,7 +492,6 @@ impl FrequencyAnalyzer {
             let l = bins[i];
             let c = bins[i + 1];
             let r = bins[i + 2];
-
             let mut hs = [0.0; FFT_SIZE / 2 + 1];
             if c == l || r == c {
                 continue;
