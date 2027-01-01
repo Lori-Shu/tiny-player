@@ -37,6 +37,7 @@ use crate::{
     tip_message_ui::{TipMessageType, UpdateStatus},
 };
 
+/// The tile tree node type used to lay out the head bar panes.
 pub enum TilesTree {
     Headbar(Box<HeadbarUI>),
     Body(Box<BodyUI>),
@@ -44,6 +45,7 @@ pub enum TilesTree {
     Controlbar(Box<ControlbarUI>),
     Playlist(Box<PlaylistUI>),
 }
+/// Default [`egui_tiles::Behavior`] for the head bar tile tree.
 pub struct MainBehavior {}
 impl MainBehavior {
     pub fn new() -> Self {
@@ -98,6 +100,8 @@ impl Behavior<TilesTree> for MainBehavior {
     }
 }
 #[derive(TypedBuilder)]
+/// The top bar: media source picker, resource browser, playlist
+/// toggle and playback controls.
 pub struct HeadbarUI {
     visible_num: Arc<AtomicF32>,
     open_file_dialog: FileDialog,

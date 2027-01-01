@@ -12,9 +12,13 @@ use ffmpeg_the_third::frame::Audio;
 use tracing::warn;
 
 use crate::{PlayerResult, appui::AtomicF32};
+/// The sample rate (Hz) used for audio output.
 pub const AUDIO_SAMPLE_RATE: u32 = 48000;
+/// The number of audio output channels (stereo).
 pub const AUDIO_CHANNELS: u32 = 2;
-// pub struct AudioPlayer {
+// /// Owns the audio output stream and forwards decoded audio frames
+/// to the device callback for playback.
+pub struct AudioPlayer {
 //     #[allow(unused)]
 //     device_sink: MixerDeviceSink,
 //     player: Arc<Player>,

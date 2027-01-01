@@ -27,7 +27,7 @@ use crate::{
     tip_message_ui::TipMessageType,
 };
 
-#[derive(TypedBuilder)]
+/// Resets playback-related shared state when the media source changes.\n#[derive(TypedBuilder)]
 pub struct StateResetter {
     pause_flag: Arc<AtomicBool>,
     current_main_stream_timestamp: Arc<AtomicI64>,

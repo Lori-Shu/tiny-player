@@ -6,6 +6,7 @@ use std::sync::{
 use egui::{Label, ProgressBar, Response, RichText, Ui, Widget};
 use tokio::sync::RwLock;
 use tracing::warn;
+/// Status of the in-app update check.
 pub struct UpdateStatus {
     progress: Arc<AtomicU64>,
     total: u64,
@@ -15,11 +16,13 @@ impl UpdateStatus {
         Self { progress, total }
     }
 }
+/// Kinds of transient tip messages shown to the user.
 pub enum TipMessageType {
     Warn(Box<str>),
     Info(Box<str>),
     UpdateStatus(Box<UpdateStatus>),
 }
+/// Transient popup used to surface tips and update notifications.
 pub struct TipMessageModal {
     tip_modal_flag: Arc<AtomicBool>,
     tip_modal_msg: Arc<RwLock<TipMessageType>>,

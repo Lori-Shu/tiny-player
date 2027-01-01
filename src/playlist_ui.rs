@@ -18,6 +18,7 @@ use tracing::{info, warn};
 
 use crate::{PlayerResult, appui::MediaDes, resources::DEFAULT_COVER, state_reset::StateResetter};
 
+/// The playlist pane: lists queued media items and their metadata.
 pub struct PlaylistUI {
     local_medias_tree: egui_tiles::Tree<PlaylistUIPane>,
     play_list_tree_behavior: PlaylistTreeBehavior,

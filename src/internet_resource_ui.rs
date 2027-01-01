@@ -18,16 +18,20 @@ use crate::state_reset::StateResetter;
 const ENGLISH_PLAYLIST_URL: &str = "https://iptv-org.github.io/iptv/languages/eng.m3u";
 const CHINESE_PLAYLIST_URL: &str = "https://iptv-org.github.io/iptv/languages/zho.m3u";
 #[derive(Debug, Clone)]
+/// An internet media resource entry (title, URL and language).
 pub struct MediaResource {
     pub name: Box<str>,
 }
 #[derive(Debug, PartialEq, Eq, Hash, Clone)]
+/// Category used to group internet media resources by language.
 pub enum LanguageCategory {
     None,
     Chinese,
     English,
 }
 
+/// Pane that lists and lets the user pick internet media resources
+/// to play.
 pub struct InternetResourceUI {
     ui_tree: Tree<InternetResourceUIPane>,
     tree_behavior: InternetResourceUIPaneBehavior,
