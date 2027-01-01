@@ -36,6 +36,8 @@ use crate::{CURRENT_EXE_PATH, PlayerResult, presentation::PLAY_SAMPLE_RATE};
 /// this wrapper type should be protected manually to
 /// keep memory safe in multi threads
 /// means need to wrap an Arc and a Lock to use it in multi threads
+/// Thin, manually-drop-protected wrapper around an FFmpeg resampler
+/// context.
 pub struct ManualProtectedResampler(pub *mut SwrContext);
 unsafe impl Send for ManualProtectedResampler {}
 unsafe impl Sync for ManualProtectedResampler {}
@@ -45,6 +47,8 @@ const THREE_SEC_BYTES_LEN: usize = (TRANSCRIBE_SAMPLE_RATE as usize) * 3 * size_
 
 /// Transcriber type which handles audio normalization and
 /// communication with whisper server
+/// Runs the whisper.cpp transcription worker and streams generated
+/// subtitles back to the UI.
 pub struct Transcriber {
     audio_resampler: ManualProtectedResampler,
     audio_frame_bytes_sender: MAsyncTx<Array<Audio>>,
@@ -325,12 +329,15 @@ impl Drop for TranscribeTask {
 }
 #[repr(u8)]
 #[derive(Debug, PartialEq, Clone)]
+/// Subtitle target language for transcription.
 pub enum TargetLanguage {
     None = 0,
     Chinese = 1,
     English = 2,
 }
 
+/// Atomically accessible [`TargetLanguage`] shared between UI and
+/// the transcription worker.
 pub struct AtomicTargetLanguage {
     target_num: AtomicU8,
 }
@@ -366,6 +373,7 @@ impl AtomicTargetLanguage {
     }
 }
 #[derive(TypedBuilder)]
+/// Builder arguments for constructing a [`Transcriber`].
 pub struct TranscriberArgs {
     async_runtime: Handle,
     subtitle_sender: MAsyncTx<Array<String>>,

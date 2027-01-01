@@ -33,7 +33,9 @@ use crate::{
     whispercpp_transcriber::{AtomicTargetLanguage, TargetLanguage, Transcriber},
 };
 use media_engine::{FrameReceivers, MediaEngine};
+/// The sample rate (Hz) used by the playback pipeline.
 pub const PLAY_SAMPLE_RATE: u32 = 48000;
+/// Spawns and cancels the audio and video presentation tasks.
 pub struct MediaDataManager {
     audio_thread_handle: Option<JoinHandle<()>>,
     video_thread_handle: Option<JoinHandle<()>>,
@@ -132,6 +134,7 @@ impl Drop for MediaDataManager {
 }
 
 #[derive(TypedBuilder)]
+/// Shared state consumed by the audio presentation task.
 pub struct AudioPlayContext {
     media_engine: Arc<MediaEngine>,
     target_language: Arc<AtomicTargetLanguage>,
@@ -223,6 +226,7 @@ impl AudioPlayContext {
     }
 }
 #[derive(TypedBuilder)]
+/// Shared state consumed by the video presentation task.
 pub struct VideoPlayContext {
     media_engine: Arc<MediaEngine>,
     current_main_stream_timestamp: Arc<AtomicI64>,

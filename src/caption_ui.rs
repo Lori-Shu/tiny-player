@@ -6,6 +6,8 @@ use typed_builder::TypedBuilder;
 
 use crate::appui::AtomicF32;
 #[derive(TypedBuilder)]
+/// Renders the live transcription subtitle overlay at the bottom
+/// of the playback area.
 pub struct CaptionUI {
     visible_num: Arc<AtomicF32>,
     subtitle_text_receiver: AsyncRx<Array<String>>,

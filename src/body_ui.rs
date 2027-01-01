@@ -17,6 +17,8 @@ use crate::{
 };
 
 #[derive(TypedBuilder)]
+/// The central playback area: paints the video frame and overlays
+/// the play/pause button and frequency spectrum bars.
 pub struct BodyUI {
     media_engine: Arc<MediaEngine>,
     media_source_flag: Arc<AtomicBool>,

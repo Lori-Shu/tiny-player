@@ -20,6 +20,8 @@ use crate::{
 };
 use media_engine::MediaEngine;
 #[derive(TypedBuilder)]
+/// The bottom control bar: progress slider, play/pause, volume,
+/// fullscreen toggle and subtitle language selection.
 pub struct ControlbarUI {
     current_main_stream_timestamp: Arc<AtomicI64>,
     media_source_flag: Arc<AtomicBool>,

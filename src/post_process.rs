@@ -32,6 +32,8 @@ use crate::PlayerResult;
 const SCALING_SHADER: &str = include_str!("./shaders/scaling_shader.wgsl");
 const FALLBACK_SCALING_SHADER: &str = include_str!("./shaders/fallback_scaling_shader.wgsl");
 
+/// Decodes media frames and transcodes them to textures for display,
+/// including color-space conversion.
 pub struct Transcoder {
     bt709_uniform: ColorSpaceUniform,
     bt601_uniform: ColorSpaceUniform,
